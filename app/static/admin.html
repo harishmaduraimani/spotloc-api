@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpotLoc 2.0 — Admin Operations & Analytics</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --border: #262c3d;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --pink: #ec4899;
+      --purple: #8b5cf6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: #141821;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 18px;
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .container { max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 28px; font-weight: 800; margin-top: 6px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    input, select, button {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      background: #0f131c;
+      color: var(--text);
+    }
+    button {
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      border: none;
+      font-weight: 600;
+    }
+    button.secondary { background: #262c3d; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
+    .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .badge.err { background: rgba(239,68,68,0.18); color: #f87171; }
+    .hidden { display: none; }
+    .login-box { max-width: 420px; margin: 72px auto; }
+    .error-msg { color: #f87171; font-size: 13px; margin-top: 10px; }
+    .flex-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">SpotLoc 2.0 Admin Console</div>
+    <div class="flex-row">
+      <span id="adminEmailLabel" style="font-size:13px;color:var(--muted)"></span>
+      <button id="refreshBtn" class="secondary hidden" type="button">Refresh</button>
+      <button id="logoutBtn" class="secondary hidden" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="loginSection" class="card login-box">
+      <h2 style="margin-top:0">Administrator Sign In</h2>
+      <p style="color:var(--muted);font-size:13px">
+        Protected by server-side RBAC. Only accounts registered in <code>admin_accounts</code> can view analytics.
+      </p>
+      <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
+        <input id="emailInput" type="email" placeholder="Admin email" required autocomplete="username" />
+        <input id="passwordInput" type="password" placeholder="Password (min 10 chars)" required autocomplete="current-password" />
+        <button type="submit">Sign In to Admin Console</button>
+      </form>
+      <div id="loginError" class="error-msg"></div>
+    </section>
+
+    <section id="dashboardSection" class="hidden">
+      <div class="grid" id="kpiGrid"></div>
+
+      <div class="grid">
+        <div class="card">
+          <h3 style="margin-top:0">External API Usage & Estimated Spend</h3>
+          <table id="apiUsageTable">
+            <thead><tr><th>Provider</th><th>Calls</th><th>Tokens</th><th>Est. Cost (USD)</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">System Health & Queue</h3>
+          <div id="systemStatusBox" style="font-size:13px;color:var(--muted)"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Registered Users</h3>
+        <div style="overflow-x:auto">
+          <table id="usersTable">
+            <thead>
+              <tr><th>Email</th><th>Role</th><th>Plan</th><th>Saved Reels</th><th>Last Active</th><th>Action</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Recent Failed Reel Jobs</h3>
+        <div style="overflow-x:auto">
+          <table id="failedJobsTable">
+            <thead>
+              <tr><th>Job ID</th><th>Reel URL</th><th>Error</th><th>Attempts</th><th>Updated</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TOKEN_KEY = "spotloc_admin_access_token";
+    let token = sessionStorage.getItem(TOKEN_KEY) || "";
+
+    const loginSection = document.getElementById("loginSection");
+    const dashboardSection = document.getElementById("dashboardSection");
+    const loginError = document.getElementById("loginError");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const adminEmailLabel = document.getElementById("adminEmailLabel");
+
+    function esc(str) {
+      const div = document.createElement("div");
+      div.textContent = str == null ? "" : String(str);
+      return div.innerHTML;
+    }
+
+    async function api(path, options = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+      if (token) headers["Authorization"] = "Bearer " + token;
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      if (!res.ok) {
+        let msg = "HTTP " + res.status;
+        try {
+          const j = await res.json();
+          msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+        } catch (_) {}
+        throw new Error(msg);
+      }
+      if (res.status === 204) return null;
+      return res.json();
+    }
+
+    async function loadDashboard() {
+      const [overview, users, failedJobs, sys] = await Promise.all([
+        api("/api/admin/overview"),
+        api("/api/admin/users?limit=50"),
+        api("/api/admin/jobs/failed?limit=25"),
+        api("/api/admin/system-status"),
+      ]);
+
+      const u = overview.users;
+      const j = overview.jobs;
+      const c = overview.content;
+      document.getElementById("kpiGrid").innerHTML = [
+        ["Total Users", u.total, `Today: +${u.new_today} • 7d: +${u.new_7d} • 30d: +${u.new_30d}`],
+        ["Active Users", `${u.dau} / ${u.wau} / ${u.mau}`, "DAU / WAU / MAU"],
+        ["Plans", `${u.free_plan} Free • ${u.premium_plan} Pro`, `${u.free_users_at_limit} free users at 5-reel limit`],
+        ["Saved Places", c.total_saved_locations, `${c.cached_public_reels} cached public Reels`],
+        ["Reel Jobs", j.total, `Cache hit rate: ${(j.cache_hit_rate * 100).toFixed(1)}%`],
+        ["Push Devices", c.active_push_devices, `Sent: ${overview.notifications.sent || 0}`],
+      ].map(([label, val, sub]) => `
+        <div class="card" style="margin:0">
+          <div class="kpi-label">${esc(label)}</div>
+          <div class="kpi-value">${esc(val)}</div>
+          <div class="kpi-sub">${esc(sub)}</div>
+        </div>
+      `).join("");
+
+      const apiTbody = document.querySelector("#apiUsageTable tbody");
+      const entries = Object.entries(overview.api_usage || {});
+      apiTbody.innerHTML = entries.length ? entries.map(([prov, stats]) => `
+        <tr>
+          <td>${esc(prov)}</td>
+          <td>${esc(stats.calls)}</td>
+          <td>${esc(stats.total_tokens)}</td>
+          <td>$${Number(stats.estimated_cost_usd || 0).toFixed(4)}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="4" style="color:var(--muted)">No API calls recorded yet.</td></tr>`;
+
+      document.getElementById("systemStatusBox").innerHTML = `
+        <p>Database: <span class="badge ${sys.database_healthy ? "ok" : "err"}">${sys.database_healthy ? "Healthy" : "Unhealthy"}</span>
+        &nbsp; Dialect: <strong>${esc(sys.config.database_dialect)}</strong></p>
+        <p>Worker: <span class="badge ${sys.embedded_worker_running ? "ok" : "warn"}">${sys.embedded_worker_running ? "Embedded Running" : "External / Stopped"}</span>
+        &nbsp; Queued: <strong>${esc(sys.queue.queued)}</strong> &nbsp; In-progress: <strong>${esc(sys.queue.in_progress)}</strong></p>
+        <p>AI Model: <strong>${esc(sys.config.gemini_model)}</strong> (Prompt ${esc(sys.config.prompt_version)})</p>
+        <p>FCM Push: <span class="badge ${sys.config.fcm_configured ? "ok" : "warn"}">${sys.config.fcm_configured ? "Configured" : "Not Configured"}</span>
+        &nbsp; SMTP: <span class="badge ${sys.config.smtp_configured ? "ok" : "warn"}">${sys.config.smtp_configured ? "Configured" : "Not Configured"}</span></p>
+      `;
+
+      const usersTbody = document.querySelector("#usersTable tbody");
+      usersTbody.innerHTML = (users.items || []).map(row => `
+        <tr>
+          <td>${esc(row.email)}</td>
+          <td>${esc(row.role)}</td>
+          <td><span class="badge ${row.plan === "premium" ? "ok" : "warn"}">${esc(row.plan)}</span></td>
+          <td>${esc(row.saved_reel_count)}</td>
+          <td>${esc(row.last_active_at ? row.last_active_at.slice(0, 19).replace("T", " ") : "—")}</td>
+          <td>
+            <button class="secondary" type="button" onclick="togglePlan('${esc(row.user_id)}', '${row.plan === "premium" ? "free" : "premium"}')">
+              Switch to ${row.plan === "premium" ? "Free" : "Premium"}
+            </button>
+          </td>
+        </tr>
+      `).join("");
+
+      const jobsTbody = document.querySelector("#failedJobsTable tbody");
+      jobsTbody.innerHTML = failedJobs.length ? failedJobs.map(job => `
+        <tr>
+          <td><code>${esc(job.job_id.slice(0, 12))}</code></td>
+          <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc(job.reel_url)}</td>
+          <td>${esc(job.error_message || job.error_code || "Failed")}</td>
+          <td>${esc(job.attempt_count)}</td>
+          <td>${esc(job.updated_at ? job.updated_at.slice(0, 19).replace("T", " ") : "—")}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" style="color:var(--muted)">No failed jobs.</td></tr>`;
+
+      loginSection.classList.add("hidden");
+      dashboardSection.classList.remove("hidden");
+      refreshBtn.classList.remove("hidden");
+      logoutBtn.classList.remove("hidden");
+    }
+
+    window.togglePlan = async function(userId, nextPlan) {
+      const reason = prompt(`Change plan to "${nextPlan}". Reason for audit log:`, "Admin console update");
+      if (reason === null) return;
+      try {
+        await api(`/api/admin/users/${encodeURIComponent(userId)}/plan`, {
+          method: "PATCH",
+          body: JSON.stringify({ plan: nextPlan, subscription_status: "active", reason })
+        });
+        await loadDashboard();
+      } catch (err) {
+        alert("Failed to update plan: " + err.message);
+      }
+    };
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      try {
+        const email = document.getElementById("emailInput").value.trim();
+        const password = document.getElementById("passwordInput").value;
+        const res = await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password, device_name: "Admin Web Console", platform: "web" })
+        });
+        token = res.access_token;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        adminEmailLabel.textContent = res.user.email;
+        await loadDashboard();
+      } catch (err) {
+        token = "";
+        sessionStorage.removeItem(TOKEN_KEY);
+        loginError.textContent = err.message;
+      }
+    });
+
+    refreshBtn.addEventListener("click", () => loadDashboard().catch(e => alert(e.message)));
+    logoutBtn.addEventListener("click", async () => {
+      try { await api("/api/auth/logout", { method: "POST" }); } catch (_) {}
+      token = "";
+      sessionStorage.removeItem(TOKEN_KEY);
+      location.reload();
+    });
+
+    if (token) {
+      loadDashboard().catch(() => {
+        token = "";
+        sessionStorage.removeItem(TOKEN_KEY);
+      });
+    }
+  </script>
+</body>
+</html>

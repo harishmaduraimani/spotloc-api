@@ -1,0 +1,27 @@
+﻿services:
+  - type: web
+    name: spotloc-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn spotloc_api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/ready
+    envVars:
+      - key: SPOTLOC_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SPOTLOC_SECRET_KEY
+        sync: false
+      - key: SPOTLOC_EMBEDDED_WORKER
+        value: "true"
+      - key: APIFY_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: SPOTLOC_ADMIN_EMAILS
+        sync: false

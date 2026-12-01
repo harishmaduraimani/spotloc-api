@@ -1,0 +1,42 @@
+name: SpotLoc 2.0 Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements-api.txt
+
+      - name: Run Alembic migrations on test SQLite DB
+        env:
+          DATABASE_URL: sqlite:///./ci_test.db
+          SPOTLOC_SECRET_KEY: ci-test-secret-key-not-for-production
+        run: alembic upgrade head
+
+      - name: Run pytest suite
+        env:
+          SPOTLOC_ENV: test
+          SPOTLOC_SECRET_KEY: ci-test-secret-key-not-for-production
+        run: pytest -v app/tests
+
+      - name: Verify no database or secret files tracked in git
+        run: |
+          if git ls-files | grep -E '\.(db|db-shm|db-wal|env)$'; then
+            echo "ERROR: Sensitive database or .env file is tracked in git!"
+            exit 1
+          fi

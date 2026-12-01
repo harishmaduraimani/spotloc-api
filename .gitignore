@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+firebase-service-account.json
+google-services.json
+*.pem
+*.key
+
+# Local Databases (NEVER commit live user data)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local artifacts / scratch
+minimal_reel.json
+agent_analysis.json
+spotloc_locations.json
+.DS_Store

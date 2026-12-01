@@ -267,6 +267,7 @@ def geocode_address(address, verbose=True):
             )
             print("Query:", query)
 
+        response = None
         try:
 
             wait_for_nominatim()
@@ -350,7 +351,8 @@ def geocode_address(address, verbose=True):
                 print("Geocoding request error:", error)
 
             # Continue with another query unless rate-limited.
-            if response.status_code == 429:
+            err_response = getattr(error, "response", None) or response
+            if err_response is not None and getattr(err_response, "status_code", None) == 429:
                 break
 
     if best_result:
